@@ -11,6 +11,19 @@ El equipo CMSZ reúne en este repositorio los diseños de microservicios de sus 
 | Sanchez Vera Darwin Joel | `pfc_sanchez.tex` | `pfc/darwin` | Leonel |
 | Zambrano Triviño Leonel Leonidas | `pfc_zambrano.tex` | `pfc/leonel` | Jilmar |
 
+### PFC y repositorios de la entrega 1
+
+Los datos de Jilmar, Angello y Leonel provienen de sus archivos en este repositorio; lo que aún no está registrado figura como PENDIENTE. Cada integrante completa su fila.
+
+| Integrante | Título del PFC | Repositorio de la entrega 1 | Carpeta del diagrama |
+| --- | --- | --- | --- |
+| Cedeño Intriago Jilmar Jesus | Sistema de gestión de documentos de pre-sustentaciones de trabajos de titulación | <https://github.com/reyshadow0/isr701-pfc> | [`docs/diagramas/jilmar/`](docs/diagramas/jilmar/) |
+| Mendoza Bermello Angello Agustin | SGIRI: Sistema de Gestión de Incidencias | <https://github.com/Amendozab5/SGIRI> | [`docs/diagramas/angello/`](docs/diagramas/angello/) |
+| Sanchez Vera Darwin Joel | SGAC: Sistema de Gestión de Ayudantías de Cátedra | <https://github.com/DarwinDevCode/AD_TA-PFC-E1> | [`docs/diagramas/darwin/`](docs/diagramas/darwin/) |
+| Zambrano Triviño Leonel Leonidas | Gestión de documentación para la titulación de la UTEQ | PENDIENTE | [`docs/diagramas/leonel/`](docs/diagramas/leonel/) |
+
+Para comprobar que la entrega está completa, ejecuten `bash scripts/verificar-entrega.sh` desde la raíz del repositorio.
+
 ## Dónde va cada archivo
 
 | Ruta | Contenido |
