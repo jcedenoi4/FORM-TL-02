@@ -1,12 +1,179 @@
-\section{PFC de Darwin Sánchez}
-\textbf{Autor.} Sanchez Vera Darwin Joel.
+% Sección de Darwin Joel Sánchez Vera para informe_taller.tex.
+% Usa solo los paquetes que ya carga informe_taller.tex: graphicx, booktabs,
+% tabularx (incluye array), float, pdflscape, csquotes y hyperref.
+% Las rutas de las figuras son relativas a docs/taller/.
+% El encabezado, el contexto y el diagrama comparten la página apaisada para
+% no dejar una página casi vacía antes de la figura.
+% \sgpliego (pfc_mendoza.tex) deja \topskip en 0 pt; se restablece el valor de
+% la clase article a 10 pt para que la paginación de esta sección no cambie.
+\setlength{\topskip}{10pt}
+\begin{landscape}
+\section{SGAC: Sistema de Gestión de Ayudantías de Cátedra}
+\label{sec:pfc-sanchez}
 
-% Sustituye el encabezado por el título del PFC y completa los apartados.
-\textbf{Contexto.} Describe el PFC y el proceso que cubre el diseño.
+\textbf{Autor.} Sanchez Vera Darwin Joel. Arquitecto del equipo del PFC.
 
-\textbf{Arquitectura.} Inserta el diagrama C4 de nivel 3 y describe el API Gateway.
-% \includegraphics[width=\linewidth]{../diagramas/darwin/arquitectura.pdf}
+El SGAC gestiona las ayudantías de cátedra de la UTEQ: convocatoria, postulación, verificación de requisitos en el SGA, evaluación por méritos y oposición, seguimiento de las sesiones y certificado. Lo usan seis roles. La entrega 1 dividió el sistema en cinco servicios por capacidad de negocio (ADR-001) y fijó REST para las consultas y RabbitMQ para los avisos (ADR-002)\footnote{\url{https://github.com/DarwinDevCode/AD_TA-PFC-E1}}. Este taller añade el API Gateway, el cliente móvil y una base PostgreSQL por servicio, y desarrolla el nivel 3 del modelo C4 sobre Spring Boot, Angular, PostgreSQL y RabbitMQ.
 
-\textbf{Servicios y comunicación.} Incluye la tabla de servicios y justifica los canales síncronos y asíncronos que apliquen.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{../diagramas/darwin/arquitectura.pdf}
+  \caption{SGAC, C4 nivel 3: componentes, bases y canales I-01 a I-19. Fuente editable: \nolinkurl{docs/diagramas/darwin/arquitectura.drawio}.}
+  \label{fig:sanchez-n3}
+\end{figure}
+\end{landscape}
 
-\textbf{Revisión cruzada.} Resume la retroalimentación y los ajustes. Enlaza la evidencia y el ADR si cambia la arquitectura.
+\subsection{Microservicios y propiedad de los datos}
+
+Cada servicio es una aplicación Spring Boot con su propia base PostgreSQL y nadie más la lee ni la escribe. Los datos de otro servicio se piden por REST o llegan por eventos. La tabla~\ref{tab:sanchez-servicios} resume las responsabilidades. Los avisos se ponen primero en una tabla \emph{outbox} y se publican después de confirmar la operación, como exige ADR-002.
+
+\begin{table}[H]
+  \centering
+  \caption{Servicios del SGAC, datos propios y contratos principales.}
+  \label{tab:sanchez-servicios}
+  \footnotesize
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.11\linewidth}
+      >{\raggedright\arraybackslash}p{0.18\linewidth}
+      >{\raggedright\arraybackslash}p{0.21\linewidth}
+      >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}p{0.08\linewidth}@{}}
+    \toprule
+    \textbf{Servicio} & \textbf{Responsabilidad} & \textbf{Datos que le pertenecen} &
+    \textbf{Endpoints o eventos principales} & \textbf{RF} \\
+    \midrule
+    Postulaciones &
+    Convocatorias, postulaciones, revisión de anexos y estados. &
+    \nolinkurl{bd_postulaciones}: convocatorias, postulaciones, anexos, estado de validación, historial de estados y \emph{outbox}. &
+    \texttt{POST} \nolinkurl{/api/v1/convocatorias}; \texttt{POST} \nolinkurl{/api/v1/postulaciones}; \texttt{GET} \nolinkurl{/api/v1/postulaciones/{id}}; \texttt{PUT} \nolinkurl{.../documentos/{doc}/revision}. Publica \nolinkurl{postulacion.estado-cambiado}. &
+    RF-01, RF-02, RF-04, RF-05 \\
+    \addlinespace
+    Elegibilidad &
+    Único punto de contacto con el SGA; evalúa los requisitos académicos en modo de solo lectura. &
+    \nolinkurl{bd_elegibilidad}: registro de cada consulta al SGA (estudiante, asignatura, fecha, código de respuesta y resultado por requisito). &
+    \texttt{GET} \nolinkurl{/api/v1/estudiantes/{id}/elegibilidad?asignatura=} (contrato 1.0.0 de la entrega 1). No se expone por el gateway. &
+    RF-03 \\
+    \addlinespace
+    Evaluación &
+    Méritos, oposición, consolidación y publicación del orden de mérito. &
+    \nolinkurl{bd_evaluacion}: rúbricas, puntajes con evaluador, fecha y versión, temas sorteados, citaciones, orden de mérito y \emph{outbox}. &
+    \texttt{PUT} \nolinkurl{/api/v1/evaluaciones/postulaciones/{id}/meritos}; \texttt{PUT} \nolinkurl{.../oposicion}; \texttt{POST} \nolinkurl{/api/v1/evaluaciones/convocatorias/{id}/resultados}. Publica \nolinkurl{evaluacion.citacion-registrada} y \nolinkurl{evaluacion.resultados-publicados}. &
+    RF-06, RF-07, RF-08 \\
+    \addlinespace
+    Seguimiento &
+    Planificación semanal, sesiones, informes, autorización del decano y certificado. &
+    \nolinkurl{bd_seguimiento}: ayudantías, planificaciones, sesiones con asistencia y evidencias, informes y revisiones, certificados, eventos procesados y \emph{outbox}. &
+    \texttt{PUT} \nolinkurl{/api/v1/ayudantias/{id}/planificaciones/{semana}}; \texttt{POST} \nolinkurl{.../sesiones}; \texttt{PUT} \nolinkurl{.../informes/{mes}/revision}; \texttt{GET} \nolinkurl{.../certificado}. Consume \nolinkurl{evaluacion.resultados-publicados} y publica \nolinkurl{seguimiento.informe-revisado}. &
+    RF-09 a RF-12 \\
+    \addlinespace
+    Notificaciones &
+    Avisos por rol y entrega a la mensajería institucional con reintentos. &
+    \nolinkurl{bd_notificaciones}: avisos, destinatario, estado de entrega, intentos y eventos procesados. &
+    \texttt{GET} \nolinkurl{/api/v1/notificaciones}. Consume de la cola \nolinkurl{notificaciones.avisos} los cuatro eventos anteriores. &
+    RF-05 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Bases de Elegibilidad y Notificaciones.} En la entrega 1 ninguno de los dos tenía datos propios. Ahora cada uno tiene su base. Elegibilidad guarda el registro de sus consultas al SGA: es la evidencia de RF-03 (resultado con fecha de consulta), de RNF-07 (trazabilidad) y de RNF-10 (todas las operaciones son lecturas). No guarda una copia del expediente académico ni lo usa como caché, de modo que cada validación lee el dato vigente. Así se reduce lo que se conserva de datos personales, como pide la LOPDP. Notificaciones guarda el estado de entrega y los identificadores de los eventos ya procesados: sin esa base no podría reintentar un correo ni descartar un evento repetido. La decisión queda en \nolinkurl{docs/adr/ADR-005-darwin-base-propia-elegibilidad-y-notificaciones.md}.
+
+\textbf{API Gateway e identidad.} El gateway (Spring Cloud Gateway) es la única entrada para el cliente web Angular y el cliente móvil Ionic con Capacitor. Ambos usan el mismo contrato REST. Cada solicitud pasa por tres filtros. Primero, la \emph{autenticación JWT} comprueba la firma, el emisor, la expiración y el rol con las claves públicas de Keycloak, que guarda en caché, y responde 401 o 403 (RNF-06). Después, la \emph{limitación de solicitudes} (Bucket4j en memoria) aplica una cuota por usuario y otra por IP en \nolinkurl{/auth/**}, y responde 429 para que un cliente no agote la capacidad prevista en RNF-02. El valor de la cuota se calibrará en la PE-U2. Por último, el \emph{enrutamiento} dirige cada prefijo a su servicio; Elegibilidad no se publica. Keycloak emite los JWT con los seis roles y se trata como contenedor de plataforma, igual que RabbitMQ. Cada servicio vuelve a validar el token y comprueba si el usuario es dueño del recurso. El gateway y el cliente móvil se registran en \nolinkurl{docs/adr/ADR-003-darwin-api-gateway-y-cliente-movil.md}, y el cambio de stack, en \nolinkurl{docs/adr/ADR-004-darwin-cambio-de-stack.md}.
+
+\subsection{Cobertura de los requisitos funcionales}
+
+La tabla~\ref{tab:sanchez-cobertura} marca con $\bullet$ el servicio responsable de cada RF y con $\circ$ los servicios que participan en él. Cada RF tiene un responsable y cada servicio atiende al menos un RF. El gateway y Keycloak no implementan ningún RF. Se justifican con RNF-06 (autenticación y matriz de seis roles), RNF-08 (TLS en la entrada), RNF-02 y RNF-03 (limitación ante el pico de inscripción) y RNF-11 (los clientes no conocen la ubicación de cada servicio).
+
+\begin{table}[H]
+  \centering
+  \caption{Matriz de cobertura de RF-01 a RF-12.}
+  \label{tab:sanchez-cobertura}
+  \scriptsize
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}X*{5}{>{\centering\arraybackslash}p{0.105\linewidth}}@{}}
+    \toprule
+    \textbf{RF} & \textbf{Requisito} & \textbf{Elegibi-}\newline\textbf{lidad} & \textbf{Postula-}\newline\textbf{ciones} & \textbf{Evalua-}\newline\textbf{ción} & \textbf{Seguimien-}\newline\textbf{to} & \textbf{Notifica-}\newline\textbf{ciones} \\
+    \midrule
+    RF-01 & Publicar convocatoria              &          & $\bullet$ &           &           &          \\
+    RF-02 & Enviar postulación                 &          & $\bullet$ &           &           &          \\
+    RF-03 & Verificar requisitos académicos    & $\bullet$ & $\circ$  &           &           &          \\
+    RF-04 & Revisar documentos                 &          & $\bullet$ &           &           &          \\
+    RF-05 & Consultar estado y recibir avisos  &          & $\bullet$ &           &           & $\bullet$ \\
+    RF-06 & Calificar méritos                  &          &           & $\bullet$ &           &          \\
+    RF-07 & Registrar la oposición             &          &           & $\bullet$ &           & $\circ$  \\
+    RF-08 & Consolidar y publicar resultados   &          & $\circ$   & $\bullet$ & $\circ$   & $\circ$  \\
+    RF-09 & Registrar sesiones                 &          &           &           & $\bullet$ &          \\
+    RF-10 & Validar la planificación semanal   &          &           &           & $\bullet$ &          \\
+    RF-11 & Revisar el informe mensual         &          &           &           & $\bullet$ & $\circ$  \\
+    RF-12 & Obtener el certificado             &          &           &           & $\bullet$ &          \\
+    \midrule
+    \multicolumn{2}{@{}l}{RF por servicio ($\bullet$ / $\circ$)} & 1 / 0 & 4 / 2 & 3 / 0 & 4 / 1 & 1 / 3 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Justificación de los canales}
+
+Las tablas~\ref{tab:sanchez-sincronos} y~\ref{tab:sanchez-asincronos} cubren las 19 interacciones del diagrama. I-01 a I-13 conservan el significado de la entrega 1. Con el gateway, I-02 a I-04 son ahora el tramo entre el gateway y cada servicio. I-14 a I-19 son nuevas. La única medición disponible es la de la PE-U1, citada en ADR-002: en la combinación más lenta, gRPC tuvo un tiempo de ida y vuelta medio 0,58\,ms mayor que TCP y un percentil 95 que no superó 2,1\,ms. La PE-U1 no midió REST ni mensajería. Como esa diferencia está muy por debajo del umbral de 300\,ms de RNF-01, el protocolo no decide la elección. REST se mantiene porque el navegador y la app lo consumen sin proxy (RNF-12) y porque conserva los contratos de la entrega 1. Kafka no se adopta: el volumen es bajo (350 postulaciones por convocatoria, RNF-02), los avisos no necesitan reproducir el historial y RabbitMQ ya ofrece colas durables con confirmación y cola de mensajes rechazados para cada consumidor. El acceso de cada servicio a su base (JDBC) es interno al servicio y no es un canal entre componentes.
+
+\begin{table}[H]
+  \centering
+  \caption{Canales síncronos (S). Las personas y los clientes usan HTTPS; entre componentes, REST.}
+  \label{tab:sanchez-sincronos}
+  \scriptsize
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.20\linewidth}c>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{ID} & \textbf{Origen $\rightarrow$ destino} & \textbf{S/A} & \textbf{Mecanismo} & \textbf{RNF} & \textbf{Razón} \\
+    \midrule
+    I-01 & Usuarios $\rightarrow$ cliente web & S & HTTPS & RNF-08, RNF-12 & Interacción de personas con el cliente en los tres navegadores; no es canal entre componentes. \\
+    I-14 & Estudiante o ayudante $\rightarrow$ cliente móvil & S & Interfaz de la app & RNF-09 & Interacción de personas con la app instalada; no es canal entre componentes. \\
+    I-15 & Cliente web $\rightarrow$ gateway & S & REST & RNF-06, RNF-08, RNF-12 & Una sola entrada autenticada y cifrada que el navegador consume sin proxy. \\
+    I-16 & Cliente móvil $\rightarrow$ gateway & S & REST & RNF-06, RNF-08 & El móvil reutiliza el contrato de la web; no hay una segunda API que mantener. \\
+    I-17 & Gateway $\rightarrow$ Keycloak & S & REST & RNF-06, RNF-08 & El inicio de sesión (OIDC) también entra por el gateway; las credenciales solo se guardan en Keycloak. \\
+    I-18 & Gateway $\rightarrow$ Keycloak (JWKS) & S & REST & RNF-06, RNF-01 & Las claves quedan en caché; validar un token no agrega una llamada por solicitud. \\
+    I-02 & Gateway $\rightarrow$ Postulaciones & S & REST & RNF-01, RNF-03 & El estudiante ve «Enviada» y el último estado en la misma respuesta. \\
+    I-03 & Gateway $\rightarrow$ Evaluación & S & REST & RNF-06, RNF-07 & La comisión confirma que el puntaje quedó registrado con evaluador y fecha, o que se rechazó. \\
+    I-04 & Gateway $\rightarrow$ Seguimiento & S & REST & RNF-06 & La planificación se acepta o se rechaza al guardar; el rol decide quién revisa y autoriza. \\
+    I-19 & Gateway $\rightarrow$ Notificaciones & S & REST & RNF-06, RNF-11 & Cada usuario lee solo su bandeja, sin consultar la base de otro servicio. \\
+    I-05 & Postulaciones $\rightarrow$ Elegibilidad & S & REST & RNF-04, RNF-11 & Contrato 1.0.0. Tras 3\,s o un 503, la postulación queda en «Validación pendiente» y se reintenta cada 60\,s. \\
+    I-06 & Elegibilidad $\rightarrow$ SGA & S & REST (solo GET) & RNF-10, RNF-04 & Cero escrituras en el SGA; si no responde en 2\,s, Elegibilidad devuelve 503. \\
+    I-07 & Evaluación $\rightarrow$ Postulaciones & S & REST & RNF-11, RNF-07 & La consolidación usa las postulaciones validadas vigentes sin leer la base de Postulaciones. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[H]
+  \centering
+  \caption{Canales asíncronos (A) por RabbitMQ (exchange \nolinkurl{sgac.eventos} de tipo \emph{topic}).}
+  \label{tab:sanchez-asincronos}
+  \scriptsize
+  \begin{tabularx}{\linewidth}{@{}l>{\raggedright\arraybackslash}p{0.20\linewidth}c>{\raggedright\arraybackslash}p{0.10\linewidth}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{ID} & \textbf{Origen $\rightarrow$ destino} & \textbf{S/A} & \textbf{Mecanismo} & \textbf{RNF} & \textbf{Razón} \\
+    \midrule
+    I-08 & Postulaciones $\rightarrow$ RabbitMQ & A & RabbitMQ & RNF-03, RNF-11 & La recepción no espera a que el aviso se entregue; el \emph{outbox} reintenta si el intermediario cae. \\
+    I-09 & Evaluación $\rightarrow$ RabbitMQ & A & RabbitMQ & RNF-11 & Citaciones y resultados salen sin acoplar Evaluación a Notificaciones ni a Seguimiento. \\
+    I-10 & Seguimiento $\rightarrow$ RabbitMQ & A & RabbitMQ & RNF-11 & La revisión del informe se registra aunque Notificaciones esté detenido. \\
+    I-11 & RabbitMQ $\rightarrow$ Notificaciones & A & RabbitMQ & RNF-03, RNF-11 & Los eventos esperan en la cola durable \nolinkurl{notificaciones.avisos} mientras el consumidor no esté disponible. \\
+    I-12 & RabbitMQ $\rightarrow$ Seguimiento & A & RabbitMQ & RNF-11, RNF-07 & Crea las ayudantías a partir de los resultados publicados, sin consultar a Evaluación en línea y sin duplicarlas. \\
+    I-13 & Notificaciones $\rightarrow$ mensajería institucional & A & SMTP (excepción) & RNF-08 & Sistema externo cuya interfaz fija la institución; el envío está simulado en E1 a E4 y en red usa TLS. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Bosquejo y retroalimentación}
+
+La figura~\ref{fig:sanchez-bosquejo} es el bosquejo a mano de la sesión de diseño, fechado el 28 de noviembre de 2026 (\nolinkurl{docs/evidencias/darwin/bosquejo-pfc-2026-11-28.jpeg}). Ubica a los seis roles, los dos clientes, el gateway con sus tres funciones, Keycloak, los cinco servicios con su base y RabbitMQ con sus colas. El C4 nivel 3 de la figura~\ref{fig:sanchez-n3} corrige y completa el bosquejo en estos puntos:
+\begin{itemize}\setlength{\itemsep}{0pt}
+  \item numera los canales (I-01 a I-19), los marca como S o A y dibuja con línea discontinua los canales asíncronos I-08 a I-12, que no aparecen en el bosquejo;
+  \item el gateway no enruta hacia Elegibilidad: a Elegibilidad solo llega Postulaciones por I-05;
+  \item añade la consulta I-07 de Evaluación a Postulaciones y orienta I-06 desde Elegibilidad hacia el SGA, porque es Elegibilidad quien inicia la lectura;
+  \item rotula como Seguimiento el cuarto servicio, que en el bosquejo repite el nombre de Evaluación, y detalla los componentes internos de cada servicio.
+\end{itemize}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.50\linewidth]{../evidencias/darwin/bosquejo-pfc-2026-11-28.jpeg}
+  \caption{Bosquejo a mano del SGAC (28 de noviembre de 2026).}
+  \label{fig:sanchez-bosquejo}
+\end{figure}
+
+\textbf{Declaración de uso de IA.} Se utilizó Claude (Anthropic) como herramienta de apoyo para revisar la redacción, organizar algunos elementos del documento y comprobar la correspondencia entre los servicios identificados y los requisitos de la primera entrega. El análisis, los criterios y las decisiones del trabajo fueron responsabilidad del autor.
+\clearpage
