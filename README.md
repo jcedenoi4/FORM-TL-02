@@ -16,6 +16,7 @@ El equipo CMSZ reúne en este repositorio los diseños de microservicios de sus 
 | Ruta | Contenido |
 | --- | --- |
 | `docs/taller/secciones/` | Una sección LaTeX por PFC con la tabla de servicios, el API Gateway, la comunicación entre servicios y los ajustes tras la revisión. |
+| `docs/taller/referencias.bib` | Bibliografía común del informe en formato IEEE. |
 | `docs/diagramas/<integrante>/` | Diagrama C4 de nivel 3 en `arquitectura.drawio` y su exportación en PDF o PNG. |
 | `docs/evidencias/<integrante>/` | Bosquejo fechado y registro de la revisión cruzada. |
 | `docs/adr/` | Registros de decisiones cuando la revisión cambie la arquitectura. |
@@ -32,10 +33,13 @@ Usen `jilmar`, `angello`, `darwin` o `leonel` en las rutas marcadas con `<integr
 
 ## Compilar los PDF
 
-Desde la raíz del repositorio, con pdfLaTeX instalado, ejecuten estos comandos en PowerShell.
+Desde la raíz del repositorio, ejecuten estos comandos en PowerShell. El informe usa pdfLaTeX, BibTeX y los paquetes `biblatex`, `biblatex-ieee` y `csquotes`.
 
 ```powershell
 Push-Location docs/taller
+pdflatex -interaction=nonstopmode -halt-on-error informe_taller.tex
+bibtex informe_taller
+pdflatex -interaction=nonstopmode -halt-on-error informe_taller.tex
 pdflatex -interaction=nonstopmode -halt-on-error informe_taller.tex
 Pop-Location
 
@@ -44,4 +48,4 @@ pdflatex -interaction=nonstopmode -halt-on-error entrega_sga.tex
 Pop-Location
 ```
 
-Si al agregar figuras o tablas numeradas LaTeX pide volver a compilar, ejecuten pdfLaTeX una segunda vez. Al preparar los commits, seleccionen los archivos fuente, los PDF y las evidencias correspondientes.
+Al preparar los commits, seleccionen los archivos fuente, los PDF y las evidencias correspondientes.

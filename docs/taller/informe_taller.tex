@@ -4,10 +4,20 @@
 \usepackage[spanish]{babel}
 \usepackage[margin=2.25cm]{geometry}
 \usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{float}
+\usepackage{pdflscape}
+\usepackage{csquotes}
+\usepackage[backend=bibtex,style=ieee,sorting=none]{biblatex}
+\addbibresource{referencias.bib}
 \usepackage[hidelinks]{hyperref}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.35em}
+\setcounter{biburlnumpenalty}{100}
+\setcounter{biburlucpenalty}{100}
+\setcounter{biburllcpenalty}{100}
 
 \begin{document}
 
@@ -24,5 +34,8 @@
 \input{secciones/pfc_mendoza}
 \input{secciones/pfc_sanchez}
 \input{secciones/pfc_zambrano}
+
+\clearpage
+\printbibliography[title={Referencias}]
 
 \end{document}

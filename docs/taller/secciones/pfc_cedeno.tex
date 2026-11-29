@@ -1,12 +1,161 @@
-\section{PFC de Jilmar Cedeño}
-\textbf{Autor.} Cedeño Intriago Jilmar Jesus.
+\section{Diseño de microservicios para la gestión de pre-sustentaciones}
+\label{sec:pfc-cedeno}
 
-% Sustituye el encabezado por el título del PFC y completa los apartados.
-\textbf{Contexto.} Describe el PFC y el proceso que cubre el diseño.
+\textbf{Autor.} Cedeño Intriago Jilmar Jesús. Responsable de Calidad en el equipo BCCP del PFC.
 
-\textbf{Arquitectura.} Inserta el diagrama C4 de nivel 3 y describe el API Gateway.
-% \includegraphics[width=\linewidth]{../diagramas/jilmar/arquitectura.pdf}
+El sistema gestiona los documentos de las pre-sustentaciones en la UTEQ. El estudiante entrega el informe, el director adjunta el reporte de URKUND y coordinación asigna fecha, sala y tribunal. La nota final combina el 40\,\% del tribunal y el 60\,\% del docente de Titulación II, quien registra el resultado en el SGA~\cite{bccp-contexto,bccp-objetivos}.
 
-\textbf{Servicios y comunicación.} Incluye la tabla de servicios y justifica los canales síncronos y asíncronos que apliquen.
+\subsection{Microservicios y propiedad de los datos}
 
-\textbf{Revisión cruzada.} Resume la retroalimentación y los ajustes. Enlaza la evidencia y el ADR si cambia la arquitectura.
+La arquitectura de E1 establece cinco servicios Spring Boot con bases PostgreSQL independientes~\cite{bccp-arquitectura}. El esqueleto de E1 implementa en Python la consulta gRPC entre Evaluación y Solicitudes. La tabla~\ref{tab:cedeno-servicios} vincula los servicios y las rutas REST propuestas para E2 con los requisitos del PFC~\cite{bccp-requisitos}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Microservicios, contratos y trazabilidad funcional del PFC.}
+  \label{tab:cedeno-servicios}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.15\linewidth}
+      >{\raggedright\arraybackslash}p{0.19\linewidth}
+      >{\raggedright\arraybackslash}p{0.17\linewidth}
+      >{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}p{0.15\linewidth}@{}}
+    \toprule
+    \textbf{Microservicio} & \textbf{Responsabilidad} & \textbf{Datos propios} &
+    \textbf{Endpoints o eventos} & \textbf{Requisito funcional} \\
+    \midrule
+    Usuarios &
+    Autenticar a los participantes y emitir el JWT con su rol. &
+    Cuentas, credenciales y roles. &
+    \texttt{POST /auth/login}. &
+    HU-01 y HU-04 (identidad y acceso propio). \\
+    \addlinespace
+    Cronograma &
+    Asignar fecha, sala y tribunal. Impedir horarios incompatibles. &
+    Agenda, salas, asignaciones e historial. &
+    \texttt{POST /agenda/asignaciones}. Publica \texttt{FechaAsignada} y consume \texttt{EstadoCambiado}. &
+    HU-06 y HU-12. \\
+    \addlinespace
+    Solicitudes y documentos &
+    Gestionar el expediente, su estado y las versiones de los PDF. &
+    Solicitudes y metadatos en PostgreSQL. Informes y reportes en MinIO. &
+    \texttt{POST /solicitudes}. \texttt{GET /solicitudes/\{id\}}. Responde a \texttt{ConsultarSolicitud} (gRPC). Publica \texttt{EstadoCambiado} y consume \texttt{FechaAsignada}. &
+    HU-01 a HU-05, HU-07 y HU-10. \\
+    \addlinespace
+    Evaluación y actas &
+    Habilitar la rúbrica, registrar notas, consolidar el resultado y generar el acta. &
+    Rúbricas, notas, observaciones y versiones de acta. PDF de acta en MinIO (propuesta). &
+    \texttt{GET /evaluaciones/\{id\}/}\allowbreak\texttt{rubrica}. \texttt{PUT /evaluaciones/\{id\}/}\allowbreak\texttt{nota}. \texttt{POST /actas}. Consume \texttt{FechaAsignada} y publica \texttt{ActaFirmada}. &
+    HU-08 y HU-09. Objetivo específico 3 (nota final). \\
+    \addlinespace
+    Notificaciones &
+    Entregar avisos en la aplicación y por correo, con reintentos. &
+    Avisos, destinatarios y estado de entrega. &
+    \texttt{GET /notificaciones}. Consume \texttt{FechaAsignada}, \texttt{EstadoCambiado} y \texttt{ActaFirmada}. &
+    HU-11. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{API Gateway.} La aplicación web Angular accede por HTTPS al gateway. Spring Cloud Gateway enruta el inicio de sesión a Usuarios y valida el JWT en las rutas protegidas. Cada servicio comprueba los permisos sobre el expediente antes de devolver informes o calificaciones. La meta del RNF-06 es cero accesos no autorizados en los casos de prueba.
+
+\begin{landscape}
+\subsection{Diagrama de contenedores y componentes}
+
+La figura~\ref{fig:cedeno-n2} ubica el gateway, los cinco servicios, sus almacenes y el canal de eventos. La figura~\ref{fig:cedeno-n3} amplía el contenedor \emph{Evaluación y actas} y muestra sus componentes internos según el modelo C4~\cite{c4-componentes}. Las dos vistas están en el mismo archivo editable de draw.io.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[page=1,width=\linewidth,height=0.76\textheight,keepaspectratio]{../diagramas/jilmar/arquitectura.pdf}
+  \caption{Nivel 2. Contenedores del sistema de gestión de pre-sustentaciones.}
+  \label{fig:cedeno-n2}
+\end{figure}
+
+\newpage
+\begin{figure}[H]
+  \centering
+  \includegraphics[page=2,width=\linewidth,height=0.88\textheight,keepaspectratio]{../diagramas/jilmar/arquitectura.pdf}
+  \caption{Nivel 3. Componentes de Evaluación y actas y sus dependencias directas.}
+  \label{fig:cedeno-n3}
+\end{figure}
+
+\end{landscape}
+\subsection{Comunicación y requisitos de calidad}
+
+La selección de protocolos sigue el modelo de comunicación y el ADR-002 del PFC~\cite{bccp-comunicacion,bccp-adr002}. La consulta síncrona se especifica en el contrato gRPC~\cite{bccp-contrato}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Elección de protocolos y comportamiento ante fallos.}
+  \label{tab:cedeno-comunicacion}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.24\linewidth}
+      >{\raggedright\arraybackslash}p{0.19\linewidth}
+      >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Interacción} & \textbf{Canal} & \textbf{Justificación y RNF} \\
+    \midrule
+    Angular $\rightarrow$ API Gateway $\rightarrow$ servicios &
+    REST síncrono. HTTPS en la entrada pública. &
+    El usuario espera confirmación al subir, revisar o consultar documentos. El navegador de escritorio o móvil utiliza el mismo contrato (RNF-03). La prueba de carga prevé 30 usuarios simultáneos y cero errores atribuibles a saturación (RNF-05). \\
+    \addlinespace
+    Evaluación $\rightarrow$ Solicitudes &
+    gRPC síncrono. \texttt{ConsultarSolicitud}. &
+    El contrato devuelve el estado, los indicadores de carga y el porcentaje de URKUND. El ADR-002 fija 5~s de espera. Si se agota el plazo o Solicitudes está indisponible, la rúbrica queda bloqueada y el tribunal puede registrar las notas después (RNF-02). \\
+    \addlinespace
+    Servicios $\rightarrow$ PostgreSQL / MinIO &
+    JDBC y API S3, síncronos. &
+    Solicitudes confirma la entrega tras guardar el archivo y conserva el borrador ante un fallo. El límite es de 20~MB por PDF y 720~MB de documentos cargados por periodo, más las actas (RNF-01). Evaluación lee la nota de la base primaria y conserva las versiones de las actas (RNF-04). \\
+    \addlinespace
+    Servicios $\leftrightarrow$ RabbitMQ &
+    Eventos asíncronos. AMQP. &
+    Las proyecciones de estado y los avisos admiten demora. \texttt{FechaAsignada} actualiza los datos locales de agenda y tribunal. Cronograma y Solicitudes siguen procesando sus operaciones si se retrasa el aviso (RNF-02). \\
+    \addlinespace
+    Notificaciones $\rightarrow$ aplicación web y correo &
+    Entrega asíncrona. WebSocket/STOMP y SMTP. &
+    Los avisos en pantalla y por correo se procesan por separado. Los envíos fallidos se registran para reintento. Los mensajes incluyen el identificador de la solicitud y el tipo de cambio. Las notas y los documentos se consultan desde el expediente autorizado (HU-11 y RNF-06). \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Flujo de la rúbrica.} Evaluación comprueba el rol y que el docente figure en el tribunal asignado. El servicio de rúbrica consulta a Solicitudes mediante el cliente gRPC. Con el informe y el reporte presentes, aplica la regla de similitud del PFC. Un porcentaje superior al 20\,\% interrumpe la predefensa. Si falta un documento obligatorio o el dato vigente es inaccesible, mantiene la rúbrica bloqueada.
+
+\textbf{Flujo de la nota y del acta.} Evaluación registra las tres calificaciones del tribunal con sus observaciones y conserva los cambios en la base propia. Cuando ya están la nota del tribunal y la de Titulación II, calcula la nota final. Para generar el acta, consulta las tres evaluaciones vigentes en PostgreSQL primario. Si hay una evaluación pendiente o falla la lectura, bloquea la generación (HU-09 y riesgo R02). El acta incluye las observaciones, las calificaciones y los espacios de firma. \texttt{ActaFirmada} se publica después de confirmar el estado de firma, de forma independiente del correo.
+
+\textbf{Propuesta para la conservación del acta.} Evaluación conserva la versión y la clave del PDF en su PostgreSQL y guarda el archivo en un bucket dedicado de MinIO. Así puede aplicar la conservación permanente que exige el RNF-04 y controlar el acceso según RNF-06. El ajuste y sus pruebas previstas se registran en \nolinkurl{docs/adr/ADR-TL02-CEDENO-01.md}.
+
+\clearpage
+\subsection{Bosquejo y retroalimentación}
+
+La fotografía \nolinkurl{docs/evidencias/jilmar/bosquejo-pfc-2026-11-20.jpeg} corresponde al primer bosquejo a mano del equipo BCCP, fechado el 20 de noviembre de 2026~\cite{bccp-bosquejo}. El C4 de nivel 2 del PFC añadió la llamada gRPC y la base de Notificaciones. Este taller desarrolla el nivel 3 de Evaluación y actas sobre esa base.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.60\linewidth]{../evidencias/jilmar/bosquejo-pfc-2026-11-20.jpeg}
+  \caption{Bosquejo original del PFC compartido por el equipo BCCP.}
+\end{figure}
+
+La revisión previa de coherencia del PFC está documentada en el issue \#20 y en el ADR-001~\cite{bccp-revision,bccp-adr001}. La validación del diseño del taller queda pendiente de retroalimentación.
+
+\begin{table}[H]
+  \centering
+  \caption{Retroalimentación de arquitectura.}
+  \small
+  \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}X
+      >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}
+    \toprule
+    \textbf{Observación} & \textbf{Cambio realizado en el diagrama} &
+    \textbf{Razón si no se aplicó} \\
+    \midrule
+    Revisión previa del PFC (\#20). Confirmar la nota vigente antes de emitir el acta y especificar qué ocurre si Solicitudes falla. &
+    La vista de componentes muestra la lectura de PostgreSQL primario y el cliente gRPC con plazo de 5~s. El flujo explica el bloqueo de cada operación. &
+    Se aplicaron ambas aclaraciones en el diseño. \\
+    \addlinespace
+    Revisión de FORM-TL-02 pendiente. &
+    Pendiente de registrar tras recibir la retroalimentación. &
+    Pendiente de registrar según la observación. \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\textbf{Declaración de uso de IA.} Usé OpenAI Codex como apoyo para elaborar el borrador, vincular los servicios con los requisitos y construir las vistas C4 a partir de la documentación del PFC. La revisión personal del contenido y la retroalimentación del taller quedan pendientes.
+\clearpage
