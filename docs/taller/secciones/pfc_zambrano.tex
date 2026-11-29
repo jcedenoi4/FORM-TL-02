@@ -1,12 +1,100 @@
-\section{PFC de Leonel Zambrano}
+\section{Gestión de documentación para la titulación de la UTEQ}
 \textbf{Autor.} Zambrano Triviño Leonel Leonidas.
 
-% Sustituye el encabezado por el título del PFC y completa los apartados.
-\textbf{Contexto.} Describe el PFC y el proceso que cubre el diseño.
+\textbf{Contexto.} El PFC busca organizar la documentación del proceso de titulación, desde el registro y la revisión de propuestas hasta la validación de los documentos habilitantes y la generación del acta de calificación. Participan estudiantes, docentes, directores, tribunales y coordinación. Se toma como referencia el documento original del sistema, que utiliza Angular, Spring Boot, PostgreSQL y autenticación JWT. Para este taller se propone dividir el backend en siete microservicios independientes.
 
-\textbf{Arquitectura.} Inserta el diagrama C4 de nivel 3 y describe el API Gateway.
-% \includegraphics[width=\linewidth]{../diagramas/leonel/arquitectura.pdf}
+\textbf{Arquitectura.} El cliente web Angular y su versión adaptable a dispositivos móviles ingresan mediante un API Gateway (Spring Cloud Gateway). Este enruta las solicitudes REST, valida los tokens JWT y limita la cantidad de solicitudes. Cada servicio verifica además los permisos de negocio, posee su propia base PostgreSQL y puede desplegarse de forma independiente. Los documentos se almacenan en espacios privados de Azure Blob Storage con credenciales separadas para Anteproyectos y Legalización. RabbitMQ distribuye los eventos de negocio hacia Notificaciones.
 
-\textbf{Servicios y comunicación.} Incluye la tabla de servicios y justifica los canales síncronos y asíncronos que apliquen.
+\begingroup
+\IfFileExists{../diagramas/leonel/c4-nivel3-leonel.pdf}{%
+  \def\diagLeonel{../diagramas/leonel/c4-nivel3-leonel.pdf}%
+}{%
+  \def\diagLeonel{docs/diagramas/leonel/c4-nivel3-leonel.pdf}%
+}
+\begin{center}
+\includegraphics[page=1,width=\linewidth]{\diagLeonel}\par
+\small Vista general de los servicios y sus canales.
+\end{center}
+\begin{center}
+\includegraphics[page=2,width=\linewidth]{\diagLeonel}\par
+\small C4 nivel 3: componentes internos de los microservicios y del Gateway.
+\end{center}
+\begin{center}
+\includegraphics[page=3,width=\linewidth]{\diagLeonel}\par
+\small Relaciones gRPC e integración con almacenamiento externo.
+\end{center}
+\endgroup
 
-\textbf{Revisión cruzada.} Resume la retroalimentación y los ajustes. Enlaza la evidencia y el ADR si cambia la arquitectura.
+\textbf{Servicios y comunicación.} La siguiente tabla muestra la responsabilidad, los datos propios, las operaciones principales propuestas y los requisitos funcionales atendidos por cada servicio. Los endpoints y eventos son contratos de diseño, no operaciones ya implementadas.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{0.17\linewidth}|p{0.24\linewidth}|p{0.32\linewidth}|p{0.16\linewidth}|}
+\hline
+\textbf{Servicio} & \textbf{Responsabilidad y datos propios} & \textbf{Endpoints o eventos principales} & \textbf{Requisitos} \\
+\hline
+Identidad & Gestiona usuarios, credenciales, roles y permisos. & POST /auth/login; GET /usuarios/\{id\}; gRPC ConsultarCorreo. & Apoya RF-02, RF-03, RF-06 y RF-09; RNF-04, RIU-01. \\
+\hline
+Anteproyectos & Gestiona temas, propuestas, versiones, decisiones y documentos académicos. & POST /temas; POST /propuestas; PATCH /propuestas/\{id\}/decision; POST /anteproyectos; evento PropuestaResuelta. & RF-01, RF-02, RF-04, RF-11. \\
+\hline
+Asignaciones & Gestiona directores, tribunales, disponibilidad y especialidades. & POST /asignaciones; gRPC ValidarTribunal; evento AsignacionRegistrada. & RF-03. \\
+\hline
+Tutorías & Gestiona reuniones, fechas, objetivos, actas y firmas de tutoría. & POST /reuniones; POST /actas-tutoria; gRPC ConsultarActasPrevias; evento TutoriaRegistrada. & RF-05, RF-12. \\
+\hline
+Evaluaciones & Gestiona notas por etapa y observaciones académicas. & POST /calificaciones; POST /observaciones; gRPC ConsultarNotaFinal; evento CalificacionRegistrada. & RF-04, RF-06. \\
+\hline
+Legalización & Gestiona habilitantes, validaciones legales y actas de calificación. & POST /habilitantes; PATCH /habilitantes/\{id\}/validacion; POST /actas-calificacion; eventos DocumentoValidado y ActaGenerada. & RF-07, RF-08, RF-09. \\
+\hline
+Notificaciones & Gestiona avisos, destinatarios de cada envío, intentos y estados de entrega. & Consume los eventos anteriores mediante RabbitMQ y envía correos institucionales. & RF-10. \\
+\hline
+\end{tabular}
+\end{center}
+
+Los doce requisitos funcionales del documento de referencia quedan cubiertos. Identidad brinda soporte transversal a las operaciones protegidas; el documento original no define un RF exclusivo para autenticación. Las bases de datos propuestas son \texttt{db\_identidad}, \texttt{db\_anteproyectos}, \texttt{db\_asignaciones}, \texttt{db\_tutorias}, \texttt{db\_evaluaciones}, \texttt{db\_legalizacion} y \texttt{db\_notificaciones}. Ningún servicio consulta directamente la base de otro.
+
+\textbf{Justificación de los canales.}
+\begin{itemize}
+  \item \textbf{REST (síncrono).} Los clientes y el API Gateway utilizan REST sobre HTTPS para enviar solicitudes y recibir respuestas. El Gateway también usa REST para comunicarse con los servicios. Facilita la integración de Angular y el acceso desde distintos dispositivos (RNF-01, RNF-04 y RNF-05).
+  \item \textbf{gRPC (síncrono).} Evaluaciones consulta a Tutorías si existen actas previas (RB-02) y a Asignaciones si el tribunal está autorizado (RF-06). Legalización consulta la nota final a Evaluaciones (RF-08), y Notificaciones consulta el correo a Identidad (RF-10). Se propone gRPC por su intercambio de mensajes compactos y contratos definidos, con plazos máximos y TLS, en apoyo de RNF-01 y RNF-04. No se presentan mediciones de PE-U1 no verificadas.
+  \item \textbf{RabbitMQ (asíncrono).} Asignaciones, Anteproyectos, Tutorías, Evaluaciones y Legalización publican eventos mediante AMQP. Notificaciones los consume sin que el usuario deba esperar el envío del correo. Esto reduce el acoplamiento y favorece el rendimiento y la disponibilidad (RNF-01 y RNF-02).
+  \item \textbf{Integraciones y persistencia.} Los adaptadores de Anteproyectos y Legalización usan REST/HTTPS para Azure Blob Storage; Notificaciones usa SMTP/TLS para el correo institucional. El acceso a cada PostgreSQL es síncrono mediante SQL/JPA. Se propone cifrado en tránsito, cifrado en reposo, permisos por servicio y respaldos diarios para cumplir RNF-04 y RNF-06.
+\end{itemize}
+
+\textbf{Fallos y consistencia.} Si Notificaciones o RabbitMQ dejan de estar disponibles, las operaciones de negocio pueden finalizar y los eventos quedan pendientes en el Outbox de la base propia. Al recuperarse el canal, el publicador reintenta el envío. Se usarán colas durables, confirmación de publicación, confirmación de consumo, reintentos limitados, una cola de mensajes fallidos (DLQ) e identificadores de evento para evitar procesamientos duplicados. La entrega es al menos una vez; un correo podría repetirse si falla la confirmación tras su envío. Los cambios de negocio y sus eventos se guardan en una transacción local. Cuando una consulta gRPC obligatoria falla o no cumple la regla de negocio, no se confirma la operación dependiente. Los demás servicios que no necesiten esa consulta pueden continuar. La consistencia entre servicios es eventual para los avisos y no depende de transacciones distribuidas ni bases compartidas. Las metas de rendimiento y disponibilidad se deberán verificar en las siguientes prácticas.
+
+\textbf{Revisión cruzada.} El diseño queda preparado para la revisión técnica. La tabla registra únicamente observaciones reales; por el momento no se cuenta con retroalimentación documentada del docente o de los compañeros.
+
+\begin{center}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabular}{|p{0.27\linewidth}|p{0.31\linewidth}|p{0.31\linewidth}|}
+\hline
+\textbf{Observación} & \textbf{Cambio realizado en el diagrama} & \textbf{Razón si no se aplicó} \\
+\hline
+Pendiente de revisión de diseño. & Sin cambios de revisión registrados. & No aplica hasta recibir observaciones. \\
+\hline
+\end{tabular}
+\end{center}
+
+Si la revisión modifica una decisión arquitectónica, se actualizará el diagrama y se registrará un nuevo ADR en \texttt{docs/adr/}. No se declara un ADR de revisión sin una decisión confirmada.
+
+\textbf{Decisión de arquitectura.} La separación del backend
+en microservicios con bases de datos independientes se
+documenta como propuesta en el ADR
+\texttt{ADR-TL02-ZAMBRANO-01.md}, ubicado en
+\texttt{docs/adr/}.
+
+\textbf{Evidencia del bosquejo.} Fotografía del diseño inicial realizado a mano, con la fecha visible (28 de noviembre de 2026). Archivo: \texttt{docs/evidencias/leonel/bosquejo-leonel.jpg}.
+\begingroup
+\IfFileExists{../evidencias/leonel/bosquejo-leonel.jpg}{%
+  \def\fotoLeonel{../evidencias/leonel/bosquejo-leonel.jpg}%
+}{%
+  \def\fotoLeonel{docs/evidencias/leonel/bosquejo-leonel.jpg}%
+}
+\begin{center}
+\includegraphics[width=0.65\linewidth,height=0.65\textheight,keepaspectratio]{\fotoLeonel}
+\end{center}
+\endgroup
