@@ -38,7 +38,9 @@ revisión. No es la impresión del diagrama final ni una captura de draw.io.
 docs/evidencias/<integrante>/bosquejo-<AAAA-MM-DD>.jpg
 ```
 
-Ejemplo: `docs/evidencias/angello/bosquejo-2026-11-27.jpg`
+Ejemplo: `docs/evidencias/angello/bosquejo-2026-11-28.png`
+
+Vale `.jpg` o `.png`; lo que importa es que la foto no se reencode ni se recorte.
 
 ### Cómo saber si sirve
 
