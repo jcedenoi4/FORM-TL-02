@@ -49,3 +49,31 @@ Pop-Location
 ```
 
 Al preparar los commits, seleccionen los archivos fuente, los PDF y las evidencias correspondientes.
+
+## Diseño de SGIRI (Angello Mendoza)
+
+El PFC de Angello Mendoza es **SGIRI — Sistema de Gestión de Incidencias**
+(repositorio de la entrega 1: <https://github.com/Amendozab5/SGIRI>). Su sección
+está en `docs/taller/secciones/pfc_mendoza.tex` y su diagrama en
+`docs/diagramas/angello/arquitectura.{drawio,pdf,png}`.
+
+El diseño tiene nueve microservicios con una base de datos propia cada uno, un API
+Gateway con enrutamiento, autenticación y limitación de solicitudes, y catorce
+canales marcados como síncronos o asíncronos con su tecnología y su requisito no
+funcional. Las decisiones que cambian la arquitectura están en `docs/adr/`.
+
+### El diagrama
+
+El `.drawio` es el archivo editable: se abre en <https://app.diagrams.net> y las
+cajas y las flechas se pueden mover como cualquier diagrama. El PDF y el PNG son
+sus exportaciones.
+
+El dibujo mide 1200 × 862 pt (A3 apaisado) y la sección lo inserta en el informe
+como una página a escala 1:1, sin reducirlo a A4. Por eso el PDF del informe mezcla
+tamaños de página: el pliego es la lámina del diagrama.
+
+### Referencias
+
+La sección cita cuatro artículos científicos, todos con DOI y de acceso abierto.
+De cada uno queda en `docs/evidencias/angello/` la captura de la página con el
+fragmento citado subrayado.

@@ -1,17 +1,43 @@
 \documentclass[10pt,a4paper]{article}
+
+% ---------------------------------------------------------------------
+%  FORM-TL-02 - Taller de diseno de arquitectura de microservicios
+%  Informe grupal del equipo CMSZ: una seccion por PFC.
+%
+%  Compilacion:  pdflatex informe_taller.tex
+%                bibtex   informe_taller
+%                pdflatex informe_taller.tex
+%                pdflatex informe_taller.tex
+%  Desde docs/taller.
+% ---------------------------------------------------------------------
+
 \usepackage[T1]{fontenc}
 \usepackage{lmodern}
-\usepackage[spanish]{babel}
-\usepackage[margin=2.25cm]{geometry}
+\usepackage[spanish,es-tabla]{babel}
+\usepackage[top=2.2cm,bottom=2.2cm,left=2.1cm,right=2.1cm]{geometry}
 \usepackage{graphicx}
+\usepackage{array}
 \usepackage{booktabs}
+\usepackage{longtable}
 \usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{caption}
 \usepackage{float}
+\usepackage{enumitem}
 \usepackage{pdflscape}
 \usepackage{csquotes}
 \usepackage[backend=bibtex,style=ieee,sorting=none]{biblatex}
 \addbibresource{referencias.bib}
 \usepackage[hidelinks]{hyperref}
+
+\definecolor{verdeuteq}{HTML}{7CBA42}
+\definecolor{gris}{HTML}{5B6770}
+
+\captionsetup{font=small,labelfont=bf,justification=justified,singlelinecheck=false}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4.5pt}
+\setlength{\LTpre}{0.4em}
+\setlength{\LTpost}{0.4em}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{0.35em}
@@ -19,16 +45,59 @@
 \setcounter{biburlucpenalty}{100}
 \setcounter{biburllcpenalty}{100}
 
+\newcommand{\campo}[2]{%
+  \vspace{0.26cm}%
+  {\bfseries #1\par}%
+  \vspace{0.02cm}%
+  {#2\par}}
+
 \begin{document}
 
-\begin{center}
-  {\large Universidad Técnica Estatal de Quevedo\par}
-  Aplicaciones Distribuidas\par
-  \vspace{1em}
-  {\LARGE\bfseries Diseño de arquitectura de microservicios\par}
-  FORM-TL-02 \textbar{} Equipo CMSZ\par
-  \url{https://github.com/jcedenoi4/FORM-TL-02}
-\end{center}
+% =====================================================================
+%  CARATULA
+% =====================================================================
+\begin{titlepage}
+\thispagestyle{empty}
+\centering
+\fontfamily{ptm}\selectfont
+
+\noindent\colorbox{verdeuteq}{\parbox{\dimexpr\textwidth-2\fboxsep}{%
+  \vspace{0.10cm}\hspace{0.2cm}\color{white}\bfseries\small
+  UNIVERSIDAD T\'ECNICA ESTATAL DE QUEVEDO \hfill APLICACIONES DISTRIBUIDAS
+  \vspace{0.10cm}}}
+
+\vspace{0.6cm}
+\includegraphics[height=2.4cm]{logo-uteq.png}\hspace{1.0cm}%
+\includegraphics[height=2.8cm]{logo-facultad.png}
+
+\vspace{0.45cm}
+{\LARGE\bfseries UNIVERSIDAD T\'ECNICA ESTATAL DE QUEVEDO\par}
+\vspace{0.2cm}
+{\large\bfseries FACULTAD DE CIENCIAS DE LA COMPUTACI\'ON Y DISE\~NO DIGITAL\par}
+
+\campo{CARRERA:}{INGENIER\'IA EN SOFTWARE --- 7MO NIVEL, PARALELO <<B>>}
+\campo{ASIGNATURA:}{APLICACIONES DISTRIBUIDAS}
+\campo{DOCENTE:}{ING. GLEISTON CICER\'ON GUERRERO ULLOA}
+\campo{ACTIVIDAD:}{FORM-TL-02 --- TALLER DE DISE\~NO DE LA ARQUITECTURA DE\\
+MICROSERVICIOS DEL PROYECTO FIN DE CURSO (SEMANA 5)}
+\campo{EQUIPO CMSZ:}{CEDE\~NO INTRIAGO JILMAR JES\'US\\
+MENDOZA BERMELLO ANGELLO AGUST\'IN\\
+S\'ANCHEZ VERA DARWIN JOEL\\
+ZAMBRANO TRIVI\~NO LEONEL LEONIDAS}
+\campo{FECHA:}{28 DE NOVIEMBRE DE 2026}
+\campo{REPOSITORIO:}{\small\url{https://github.com/jcedenoi4/FORM-TL-02}}
+
+\vfill
+{\bfseries A\~NO LECTIVO 2026 --- 2027\par}
+\vspace{0.06cm}
+{\itshape Quevedo --- Los R\'ios --- Ecuador\par}
+\end{titlepage}
+
+% =====================================================================
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
 
 \input{secciones/pfc_cedeno}
 \input{secciones/pfc_mendoza}

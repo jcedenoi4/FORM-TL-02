@@ -1,0 +1,36 @@
+# Archivos de compilación de LaTeX
+*.aux
+*.log
+*.out
+*.toc
+*.lof
+*.lot
+*.synctex.gz
+*.fls
+*.fdb_latexmk
+
+# Directorio local de MiKTeX de cada equipo (se regenera al compilar)
+.texmf/
+
+# Herramientas y capturas de trabajo que no van al repositorio
+tools/
+_v*.png
+_c[0-9]*.png
+_tmp*
+*.tmp
+*~
+
+# Notas de trabajo sobre las fuentes: se quedan en local
+docs/evidencias/angello/FRAGMENTOS.md
+
+# Sistema
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Auxiliares de BibTeX y biblatex
+*.bbl
+*.blg
+*.bcf
+*.run.xml
+*-blx.bib
