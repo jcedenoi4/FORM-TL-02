@@ -1,12 +1,520 @@
-\section{PFC de Angello Mendoza}
-\textbf{Autor.} Mendoza Bermello Angello Agustin.
+% =====================================================================
+%  Seccion individual - MENDOZA BERMELLO ANGELLO AGUSTIN
+%  PFC: SGIRI - Sistema de Gestion de Incidencias
+%  FORM-TL-02, semana 5
+%
+%  Macros propios de esta seccion, con prefijo sg: para no chocar con las
+%  definiciones de las otras tres secciones del informe.
+% =====================================================================
+\newcommand{\sgdb}[1]{\nolinkurl{#1}}
+\newcommand{\sgep}[1]{\nolinkurl{#1}}
+\newcommand{\sgra}{\ensuremath{\rightarrow}}
 
-% Sustituye el encabezado por el título del PFC y completa los apartados.
-\textbf{Contexto.} Describe el PFC y el proceso que cubre el diseño.
+% Lamina a sangre en pliego A3 (1200 x 862 bp), a escala 1:1.  Cambia el tamano
+% de pagina y el area de texto, dibuja el PDF recibido y restaura la pagina A4.
+\makeatletter
+\newlength{\sgpTH}\newlength{\sgpTW}
+\newcommand{\sgpliego}[2]{%
+  \clearpage
+  \setlength{\sgpTH}{\textheight}\setlength{\sgpTW}{\textwidth}%
+  \pdfpagewidth=1200bp \pdfpageheight=862bp
+  \hoffset=-1in \voffset=-1in
+  \addcontentsline{toc}{subsection}{#2}%
+  \setlength{\textheight}{1020bp}\setlength{\textwidth}{1320bp}%
+  \setlength{\@colht}{\textheight}\setlength{\@colroom}{\textheight}%
+  \setlength{\vsize}{\textheight}%
+  \thispagestyle{empty}%
+  \setlength{\topskip}{0pt}\setlength{\parindent}{0pt}%
+  \noindent\makebox[0pt][l]{\includegraphics[width=1200bp,height=862bp]{#1}}%
+  \par
+  \clearpage
+  \pdfpagewidth=\paperwidth \pdfpageheight=\paperheight
+  \hoffset=0pt \voffset=0pt
+  \setlength{\textheight}{\sgpTH}\setlength{\textwidth}{\sgpTW}%
+  \setlength{\@colht}{\textheight}\setlength{\@colroom}{\textheight}%
+  \setlength{\vsize}{\textheight}%
+}
+\makeatother
 
-\textbf{Arquitectura.} Inserta el diagrama C4 de nivel 3 y describe el API Gateway.
-% \includegraphics[width=\linewidth]{../diagramas/angello/arquitectura.pdf}
+% =====================================================================
+%  Sección individual — MENDOZA BERMELLO ANGELLO AGUSTÍN
+%  PFC: SGIRI — Sistema de Gestión de Incidencias
+%  FORM-TL-02, semana 5
+% =====================================================================
+\newcommand{\ra}{\ensuremath{\rightarrow}}
 
-\textbf{Servicios y comunicación.} Incluye la tabla de servicios y justifica los canales síncronos y asíncronos que apliquen.
+\section{PFC SGIRI — Sistema de Gestión de Incidencias}
+\label{sec:am-sgiri}
 
-\textbf{Revisión cruzada.} Resume la retroalimentación y los ajustes. Enlaza la evidencia y el ADR si cambia la arquitectura.
+\textbf{Autor.} Mendoza Bermello Angello Agustín.\quad
+\textbf{PFC.} SGIRI, el sistema de gestión de incidencias de una empresa de
+servicios de red.\quad
+\textbf{Entrega 1.} \url{https://github.com/Amendozab5/SGIRI}
+
+\subsection{Punto de partida y método}
+
+El PFC es \textbf{SGIRI}, el Sistema de Gestión de Incidencias de una empresa de
+servicios de red. La entrega 1 fijó el contexto (nivel 1) y los contenedores
+(nivel 2): una aplicación web en Angular, una API REST en Spring Boot y una base
+PostgreSQL. Ese segundo nivel es el que este taller descompone.
+
+La implementación actual es, en los hechos, un \emph{monolito modular}: un solo
+despliegue de Spring Boot atiende 19 controladores y 45 tablas dentro del mismo
+esquema \sgdb{soporte} de PostgreSQL. Las entidades se referencian con claves
+foráneas entre dominios distintos: \sgdb{ticket} apunta a \sgdb{cliente},
+\sgdb{user}, \sgdb{sucursal}, \sgdb{servicio} y \sgdb{sla_ticket}, y todas viven en la
+misma base. Ese esquema único es el punto de partida y también el problema: un
+reporte pesado compite por conexiones con el alta de un ticket, y un cambio en la
+tabla de catálogos obliga a desplegar todo el sistema.
+
+El método fue el habitual de la descomposición por contextos acotados
+\cite{blinowski}. Primero se
+agruparon las 45 tablas en conjuntos que cambian por el mismo motivo; después se
+verificó que cada conjunto tuviera un actor principal y un ciclo de vida propio;
+y por último se asignó un requisito funcional a cada servicio para comprobar que
+ninguno sobra y que ninguno falta. El criterio de corte fue el principio de
+responsabilidad única: un servicio tiene un solo motivo para cambiar. El
+resultado son nueve microservicios y una base de datos por servicio
+\cite{soylemez}. La revisión sistemática de Abgaz y colaboradores advierte que
+esa descomposición sigue sin un método estándar y que faltan métricas para
+evaluar dónde cortar \cite{abgaz}; por eso el criterio no se da por obvio y se
+somete a la revisión de diseño.
+
+\subsection{Requisitos que el diseño debe cubrir}
+
+El catálogo siguiente se reconstruyó a partir de los casos de uso de la entrega 1
+y de los \emph{endpoints} que hoy expone la API. Se numera para poder trazar cada
+servicio y cada canal a un requisito concreto; sin esa trazabilidad, un
+microservicio huérfano o un requisito sin dueño pasan inadvertidos.
+
+\begin{small}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{10.8cm}>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\caption{Requisitos funcionales del alcance y servicio que los atiende}
+\label{tab:am-rf}\\
+\toprule
+\textbf{Cód.} & \textbf{Requisito funcional} & \textbf{Servicio} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Cód.} & \textbf{Requisito funcional} & \textbf{Servicio} \\
+\midrule
+\endhead
+RF-01 & Iniciar sesión con credenciales corporativas y emitir un token JWT. & svc-identidad \\
+RF-02 & Administrar usuarios, roles y permisos por módulo. & svc-identidad \\
+RF-03 & Activar el acceso de un empleado y recuperar o cambiar la contraseña. & svc-identidad \\
+RF-04 & Registrar una incidencia con cliente, sucursal, servicio, categoría y prioridad. & svc-incidencias \\
+RF-05 & Asignar y reasignar tickets a uno o varios técnicos. & svc-incidencias \\
+RF-06 & Seguir el ticket: estados, historial, comentarios y evidencias. & svc-incidencias \\
+RF-07 & Calcular y controlar el SLA según la prioridad. & svc-incidencias \\
+RF-08 & Aplicar la encuesta de satisfacción al cierre (CSAT). & svc-incidencias \\
+RF-09 & Programar visitas técnicas y mantener la agenda del técnico. & svc-campo \\
+RF-10 & Registrar el informe de trabajo, las firmas y la hoja de servicio. & svc-campo \\
+RF-11 & Controlar el inventario y el consumo de repuestos por ticket. & svc-inventario \\
+RF-12 & Administrar empresas (ISP), sucursales y contratos de servicio. & svc-directorio \\
+RF-13 & Mantener catálogos maestros y geografía (país, ciudad, cantón). & svc-directorio \\
+RF-14 & Gestionar contratos, fotografías y documentos por entidad. & svc-documentos \\
+RF-15 & Notificar por la web y por correo los cambios de estado. & svc-notificaciones \\
+RF-16 & Generar reportes de tickets, SLA y CSAT en PDF y Excel. & svc-analitica \\
+RF-17 & Consultar la auditoría: línea de tiempo por evento y por usuario. & svc-auditoria \\
+RF-18 & Publicar el mapa de red y el mapa de calor de incidencias por zona. & svc-analitica \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+Los 18 requisitos quedan asignados y los nueve servicios atienden al menos uno.
+La comprobación inversa también se cumple: no hay servicio sin requisito. Ese
+doble control es el que el enunciado pide verificar.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Requisitos no funcionales que gobiernan las decisiones de arquitectura}
+\label{tab:am-rnf}
+\begin{tabularx}{\textwidth}{@{}p{1.35cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.0cm}@{}}
+\toprule
+\textbf{Cód.} & \textbf{Atributo} & \textbf{Métrica} & \textbf{Objetivo} \\
+\midrule
+RNF-01 & Rendimiento & percentil 95 de la respuesta en el \emph{gateway} & 300 ms en consultas de ticket; 800 ms en reportes ya calculados \\
+RNF-02 & Disponibilidad & porcentaje mensual del núcleo & 99,5\,\% en incidencias; analítica puede degradarse \\
+RNF-03 & Escalabilidad & factor de tráfico en un pico de caída de ISP & 10$\times$ el alta normal de tickets \\
+RNF-04 & Consistencia & retraso entre servicios para datos derivados & fuerte dentro del servicio; eventual $\leq$ 5 s entre servicios \\
+RNF-05 & Seguridad & transporte, token y privilegio & TLS 1.3, JWT RS256, mínimo privilegio \\
+RNF-06 & Auditabilidad & retención del rastro de cambios de estado & 2 años, sin edición ni borrado \\
+RNF-07 & Interoperabilidad & versionado de contratos & OpenAPI 3.1 y Protobuf, cambios compatibles \\
+RNF-08 & Operabilidad & contenedores, salud, métricas y trazas & \emph{health checks} y trazas correlacionadas \\
+RNF-09 & Movilidad & trabajo del técnico sin red & operación sin conexión y sincronización al recuperar \\
+RNF-10 & Mantenibilidad & despliegue autónomo por equipo & un servicio se despliega sin coordinar con los demás \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Diagrama de componentes (C4, nivel 3)}
+
+El diagrama se dibujó en draw.io y se exportó a PDF vectorial y a PNG de 300 ppp.
+La versión editable y las dos exportaciones están en \sgep{docs/diagramas/angello/}.
+Para leerlo:
+
+\begin{itemize}[leftmargin=1.2em,itemsep=1pt,topsep=2pt]
+\item \textbf{Color de la cabecera.} Azul: servicios de dominio, los que cambian
+  cuando cambia el negocio. Violeta: servicios de soporte, que existen para el
+  resto. Ámbar: el borde. Verde azulado: los clientes. Gris: infraestructura.
+\item \textbf{Cilindro.} Una base de datos propia. El nombre va dentro; no hay
+  ningún cilindro compartido entre dos cajas.
+\item \textbf{Franja punteada al pie de cada caja.} Los canales en los que
+  participa ese servicio, con su identificador y su papel: \texttt{pub} si
+  publica, \texttt{sub} si consume.
+\item \textbf{Línea continua.} Llamada síncrona: quien llama espera la respuesta.
+  \textbf{Línea discontinua.} Mensaje asíncrono: quien envía continúa; el mensaje
+  viaja por Kafka o RabbitMQ, nunca por una llamada directa.
+\item \textbf{Recuadro con el número del canal} (C1 a C14). Cada número se explica
+  en la tabla \ref{tab:am-canales}.
+\end{itemize}
+
+\textbf{Lámina 1.} La página siguiente reproduce el diagrama completo en un pliego
+A3 a escala 1:1, sin reducción. El archivo editable y sus exportaciones están en
+\sgep{docs/diagramas/angello/}.
+% Pliego A3 (1200 x 862 bp) a escala 1:1; la macro esta al inicio de la seccion.
+\sgpliego{../diagramas/angello/arquitectura.pdf}{Lámina 1. Diagrama de componentes (A3)}
+
+\subsection{Tabla de servicios}
+\label{sec:am-tabla-servicios}
+
+\begin{footnotesize}
+\begin{longtable}{@{}>{\raggedright\arraybackslash\scriptsize}p{2.9cm}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{4.75cm}>{\raggedright\arraybackslash}p{1.8cm}@{}}
+\caption{Servicios: responsabilidad, datos propios, interfaz y requisito que atienden}
+\label{tab:am-servicios}\\
+\toprule
+\textbf{Servicio} & \textbf{Responsabilidad única} & \textbf{Datos que administra} & \textbf{Endpoints o eventos principales} & \textbf{RF} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Servicio} & \textbf{Responsabilidad única} & \textbf{Datos que administra} & \textbf{Endpoints o eventos} & \textbf{RF} \\
+\midrule
+\endhead
+\sgdb{svc-identidad} &
+Quién entra: autenticación, cuentas, roles y revocación de sesión. &
+\sgdb{sgiri_identidad}: usuario, rol, permiso, credencial, token revocado, intento de acceso. &
+POST \sgep{/api/auth/login}, \sgep{/logout}, \sgep{/forgot-password}; GET y PUT \sgep{/api/profile}; GET \sgep{/api/admin/roles}; eventos \sgdb{usuario.creado}, \sgdb{sesion.iniciada}. & RF-01 RF-02 RF-03 \\
+\addlinespace
+\sgdb{svc-incidencias} &
+El ticket: alta, prioridad, SLA, estados, asignación y encuesta de cierre. &
+\sgdb{sgiri_incidencias}: ticket, comentario, historial de estado, asignación, SLA, calificación. &
+POST \sgep{/api/tickets}; PUT \sgep{/{id}/status}; POST \sgep{/{id}/assign}, \sgep{/{id}/rating}; GET \sgep{/all}, \sgep{/my-tickets}. Eventos \sgdb{ticket.creado}, \sgdb{ticket.asignado}, \sgdb{ticket.estado_cambiado}, \sgdb{ticket.cerrado}. & RF-04 a RF-08 \\
+\addlinespace
+\sgdb{svc-campo} &
+La visita técnica: agenda, informe, firmas y trabajo sin conexión. &
+\sgdb{sgiri_campo}: visita, informe de trabajo, firma, hoja de servicio, cola de sincronización. &
+GET y POST \sgep{/api/visitas}; PUT \sgep{/api/visitas/{id}}; GET \sgep{/my-visits}; POST \sgep{/api/tickets/{id}/informe}, \sgep{/firma-tecnico}, \sgep{/firma-cliente}. Comando \sgdb{visita.crear}; evento \sgdb{visita.finalizada}. & RF-09 RF-10 \\
+\addlinespace
+\sgdb{svc-inventario} &
+Los repuestos: cuánto hay, cuánto se consumió y cuándo reponer. &
+\sgdb{sgiri_inventario}: activo, repuesto, stock, movimiento (kardex), consumo por ticket. &
+GET \sgep{/api/inventario}; GET \sgep{/api/tickets/{id}/inventario-usado}. Consume \sgdb{visita.finalizada}; publica \sgdb{inventario.consumido} y \sgdb{stock.insuficiente}. & RF-11 \\
+\addlinespace
+\sgdb{svc-directorio} &
+Datos maestros: quién es el cliente, dónde está y qué tiene contratado. &
+\sgdb{sgiri_directorio}: empresa, sucursal, cliente, empleado, contrato, servicio, catálogo, geografía. &
+GET y POST \sgep{/api/empresas}, \sgep{/sucursales}; GET \sgep{/api/personnel/clientes} y \sgep{/empleados}; GET \sgep{/api/catalogos}; GET \sgep{/api/geography/*}. Eventos \sgdb{cliente.actualizado}, \sgdb{contrato.actualizado}. & RF-12 RF-13 \\
+\addlinespace
+\sgdb{svc-documentos} &
+Archivos y evidencias: los bytes fuera de la base, los metadatos dentro. &
+\sgdb{sgiri_documentos}: documento, versión, tipo, hash, referencia al objeto en S3. &
+GET \sgep{/api/documents/empleado/{id}}; POST \sgep{/upload}; POST \sgep{/api/tickets/upload-evidence}; PUT \sgep{/docs/{id}/estado}. Evento \sgdb{documento.cargado}. & RF-14 \\
+\addlinespace
+\sgdb{svc-notificaciones} &
+Avisar: bandeja web y correo, con reintentos y sin bloquear al ticket. &
+\sgdb{sgiri_notificaciones}: notificación web, cola de correo, plantilla, preferencia. &
+GET \sgep{/api/notificaciones/mis-notificaciones}; PATCH \sgep{/{id}/leer}, \sgep{/leer-todas}. Consume \sgdb{notificacion.enviar} y \sgdb{correo.enviar}; publica \sgdb{notificacion.entregada}. & RF-15 \\
+\addlinespace
+\sgdb{svc-analitica} &
+Mirar: indicadores, reportes, mapa de red y mapa de calor. &
+\sgdb{sgiri_analitica}: proyección de tickets, de SLA y de CSAT; sondeo de latencia por POP. &
+GET \sgep{/api/reportes/data/*}, \sgep{/export/*/pdf}, \sgep{/export/*/excel}; GET \sgep{/api/network/map}, \sgep{/heatmap}. Consume todos los eventos de dominio. & RF-16 RF-18 \\
+\addlinespace
+\sgdb{svc-auditoria} &
+Dejar constancia: registro inmutable de quién cambió qué y cuándo. &
+\sgdb{sgiri_auditoria}: evento auditado, línea de tiempo por agregado, exportación. &
+GET \sgep{/api/admin/audit/timeline}, \sgep{/timeline/{eventKey}}. Consume los eventos de dominio; no publica. & RF-17 \\
+\bottomrule
+\end{longtable}
+\end{footnotesize}
+
+\subsection{Canales de comunicación y su justificación}
+
+\begin{footnotesize}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.7cm}>{\raggedright\arraybackslash}p{2.85cm}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash}p{6.6cm}@{}}
+\caption{Canales del diagrama, tipo de comunicación, tecnología y requisito que la respalda}
+\label{tab:am-canales}\\
+\toprule
+\textbf{ID} & \textbf{Tramo} & \textbf{Tipo} & \textbf{Tecnología} & \textbf{RNF} & \textbf{Por qué ese mecanismo} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Tramo} & \textbf{Tipo} & \textbf{Tecnología} & \textbf{RNF} & \textbf{Por qué} \\
+\midrule
+\endhead
+C1 & Web y móvil \sgra{} gateway & síncrona & REST/JSON sobre HTTPS & RNF-01, RNF-05 & Es el borde público: el navegador y el móvil hablan HTTP, y el gateway termina TLS y valida el token una sola vez. \\
+C2 & Gateway \sgra{} identidad & síncrona & gRPC & RNF-01, RNF-05 & Validar un token revocado ocurre en cada petición: conviene un contrato binario y una llamada de un solo sentido, no un JSON con cuerpo. \\
+C3 & Gateway \sgra{} servicios & síncrona & REST/JSON & RNF-01, RNF-10 & El enrutamiento reenvía la petición original sin traducirla; agregar un servicio no obliga a recompilar el gateway. \\
+C4 & Incidencias \sgra{} directorio & síncrona & gRPC & RNF-01 & Al crear un ticket hay que confirmar que el cliente y la sucursal existen, y la respuesta debe llegar antes de responder al usuario. \\
+C5 & Campo \sgra{} incidencias & síncrona & gRPC & RNF-01 & El técnico necesita el estado vigente del ticket antes de registrar la visita; una lectura obsoleta produciría una transición inválida. \\
+C6 & Incidencias \sgra{} campo & asíncrona & RabbitMQ & RNF-04, RNF-09 & Programar una visita es una tarea para otro; si el móvil está sin red, el mensaje espera en la cola en lugar de perderse. \\
+C7 & Varios \sgra{} notificaciones & asíncrona & RabbitMQ & RNF-02, RNF-04 & Un fallo del servidor de correo no puede retrasar el alta de un ticket; la cola reintenta y termina en la cola de mensajes muertos. \\
+C8 & Varios \sgra{} auditoría & asíncrona & Kafka & RNF-06 & Es un hecho que no se puede perder ni reordenar: conviene un registro particionado y retenido, no una cola que se vacía al consumir. \\
+C9 & Varios \sgra{} analítica & asíncrona & Kafka & RNF-02, RNF-04 & Las proyecciones se reconstruyen releyendo el registro; si la analítica se cae, no se pierde nada y se pone al día sola. \\
+C10 & Incidencias \sgra{} inventario & asíncrona & Kafka & RNF-04 & El descuento de stock es un hecho derivado del cierre del ticket; se aplica después y se compensa si el ticket se reabre. \\
+C11 & Campo \sgra{} inventario & asíncrona & RabbitMQ & RNF-04, RNF-09 & El repuesto se consume al terminar la visita, a veces sin red; el mensaje se encola en el móvil y se confirma al sincronizar. \\
+C12 & Documentos \sgra{} almacén & síncrona & HTTPS (API S3) & RNF-08 & El archivo no entra en la base: se guarda como objeto y se devuelve una URL firmada con caducidad. \\
+C13 & Gateway \sgra{} Redis & síncrona & RESP (Redis) & RNF-01, RNF-05 & El contador de cuotas debe resolverse en microsegundos y sobrevivir al reinicio del gateway; no es un dato de negocio. \\
+C14 & Analítica \sgra{} Globalping & síncrona & HTTPS & RNF-02 & La sonda de latencia consulta una API externa cada minuto; su fallo solo afecta al mapa, no al núcleo. \\
+\bottomrule
+\end{longtable}
+\end{footnotesize}
+
+\subsubsection{El borde: REST y no otra cosa}
+
+En el borde se eligió REST/JSON por una razón práctica antes que teórica: los dos
+clientes son un navegador y una aplicación móvil, y ambos ya hablan HTTP. El
+gateway termina TLS, valida el token y aplica la cuota; los servicios reciben la
+petición ya autenticada. GraphQL habría servido para que el móvil pidiera solo los
+campos que necesita, pero habría añadido un servidor de esquema que hay que
+versionar y proteger, y el PFC no tiene esa necesidad: las pantallas consumen
+respuestas fijas. gRPC en el borde habría exigido \emph{grpc-web} y un proxy
+adicional en el navegador. La decisión se registra en el ADR-002.
+
+\subsubsection{El interior síncrono: gRPC con medición propia}
+
+Las llamadas C2, C4 y C5 son consultas de validación dentro del \emph{backend}.
+Se resolvieron con gRPC por el contrato tipado, la generación de código y los
+plazos que viajan con la llamada. La decisión se apoya
+en la medición de la PE-U1, hecha por el equipo con tres nodos en procesos
+separados:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Medición de la PE-U1 usada para justificar gRPC (RTT de una llamada, cinco corridas por tanda)}
+\label{tab:am-peu1}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Mecanismo} & \textbf{Carga y modo} & \textbf{Mediana (ms)} & \textbf{P95 (ms)} & \textbf{Mensajes/s} \\
+\midrule
+TCP & 100 B, secuencial & 0,0953 & 0,1915 & 7\,960,1 \\
+gRPC & 100 B, secuencial & 0,6171 & 1,0869 & 825,6 \\
+gRPC & 100 B, concurrente & 0,5166 & 0,8249 & 2\,112,9 \\
+gRPC & 10 KiB, concurrente & 0,6980 & 2,0868 & 1\,565,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+El dato incómodo es que gRPC resultó un 547\,\% más lento que TCP con 100 B. No se
+oculta: es el costo fijo de HTTP/2 y del códec, y desaparece frente al
+presupuesto. Una llamada de validación tarda 0,6 ms de mediana, mientras que el
+RNF-01 admite 300 ms para toda la consulta; el costo de gRPC es el 0,2\,\% del
+presupuesto. Lo que se compra con ese costo es el contrato en Protocol Buffers:
+un campo mal escrito falla al compilar, no en producción. Con 100 B concurrentes
+el mecanismo sostuvo 2\,113 mensajes por segundo, muy por encima de la carga
+esperada de un sistema de incidencias de una empresa mediana.
+
+\subsubsection{El interior asíncrono: por qué dos intermediarios}
+
+Se usan Kafka y RabbitMQ, y la diferencia no es de gusto sino de forma del
+mensaje. Kafka es un registro ordenado y retenido: sirve para hechos que varios
+consumidores independientes necesitan y que deben poder releerse para reconstruir
+una proyección. RabbitMQ es una cola de tareas: sirve para un
+comando que tiene un destinatario, que se confirma individualmente, que se
+reintenta con retroceso y que, si nadie lo puede procesar, termina en una cola de
+mensajes muertos.
+
+Con un solo intermediario se pierde una de las dos propiedades. Con solo Kafka,
+la notificación de un correo fallido exigiría implementar a mano los reintentos y
+la cola de muertos, y cada consumidor nuevo obligaría a crear un grupo más. Con
+solo RabbitMQ, la auditoría y la analítica no podrían releer el pasado: una cola
+entrega y olvida, y reconstruir un indicador exigiría pedirle los datos a nueve
+servicios. La decisión está en el ADR-003.
+
+\subsection{Consistencia entre bases de datos}
+
+Es la pregunta que la revisión de diseño hace con más insistencia, y la respuesta
+tiene cuatro partes.
+
+\textbf{Primera: no hay transacciones distribuidas.} Cada servicio escribe en su
+base y publica su evento dentro de la misma transacción local, con el patrón
+\emph{outbox}: el evento se guarda en una tabla
+\sgdb{outbox} y un publicador lo
+envía después. Así no existe el doble escritura (base sí, mensaje no) que
+produce las inconsistencias difíciles de encontrar.
+
+\textbf{Segunda: las referencias entre servicios son identificadores, no claves
+foráneas.} Donde hoy hay una \emph{foreign key} de \sgdb{ticket} a \sgdb{cliente},
+queda un \sgdb{clienteId} y una copia local mínima —nombre y sucursal— que se
+actualiza al consumir \sgdb{cliente.actualizado}. La base no puede impedir que el
+cliente se borre; lo impide la regla de negocio: un cliente con tickets no se
+elimina, se desactiva.
+
+\textbf{Tercera: lo que cruza servicios se resuelve con una saga.} Las tres
+operaciones que tocan más de una base se coordinaron con pasos y compensación
+\cite{bacao}:
+
+\begin{table}[H]
+\centering
+\small
+\caption{Sagas del diseño: pasos, compensación y grado de consistencia}
+\label{tab:am-sagas}
+\begin{tabularx}{\textwidth}{@{}p{2.9cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.2cm}p{2.6cm}@{}}
+\toprule
+\textbf{Operación} & \textbf{Pasos} & \textbf{Compensación} & \textbf{Consistencia} \\
+\midrule
+Consumo de repuestos & campo cierra la visita y publica \sgdb{visita.finalizada}; inventario descuenta el stock y publica \sgdb{inventario.consumido}; incidencias cierra el ticket. & Si el stock no alcanza, inventario publica \sgdb{stock.insuficiente} e incidencias deja el ticket en \emph{revisión}. Si el ticket se reabre, \sgdb{ticket.reabierto} devuelve el stock. & eventual, $\leq$ 5 s \\
+Alta de ticket & incidencias valida cliente y sucursal con el directorio (C4) y registra el ticket. & No hay compensación: la validación ocurre antes de escribir, así que si falla no se crea nada. & fuerte en el alta \\
+Aviso al cliente & incidencias publica \sgdb{ticket.estado_cambiado}; notificaciones arma el correo y lo encola (C7). & Reintentos con retroceso; tras cinco intentos, el mensaje va a la cola de muertos y queda una notificación web de respaldo. & eventual \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Cuarta: la consistencia es explícita, no accidental.} El RNF-04 fija el
+límite: fuerte dentro de cada servicio, eventual y menor a cinco segundos entre
+servicios para los datos derivados. Un informe puede mostrar el estado de hace
+unos segundos; un ticket, nunca. Esa distinción es la que permite separar la base
+de analítica de la de incidencias sin romper nada.
+
+La analítica merece una nota aparte. No lee la base de incidencias ni la de
+campo: mantiene su propia proyección, alimentada por los eventos que publican los
+demás servicios. Es el patrón CQRS: un modelo para escribir y
+otro, distinto, para leer. Si mañana el reporte de SLA necesita otra columna, se
+cambia la proyección y se reconstruye desde Kafka, sin tocar el servicio que
+atiende el ticket ni pedirle permiso a nadie.
+
+\subsection{Revisión de diseño: fallos, fronteras y respuestas}
+
+\subsubsection{Qué pasa si un servicio se cae}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Análisis de fallos: efecto de la caída de cada servicio y degradación prevista}
+\label{tab:am-fallos}
+\begin{tabularx}{\textwidth}{@{}p{2.55cm}>{\raggedright\arraybackslash}p{4.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{3.5cm}@{}}
+\toprule
+\textbf{Servicio} & \textbf{Efecto inmediato} & \textbf{Qué sigue funcionando} & \textbf{Mitigación} \\
+\midrule
+Gateway & No entra ninguna petición. & Nada desde el cliente; los procesos internos y las colas siguen. & Dos réplicas activo-activo detrás del balanceador; es el único componente con disponibilidad activa. \\
+Identidad & No hay inicios de sesión nuevos; el refresco de token falla. & La operación continúa hasta que caduque el token (15 min), porque el gateway valida con la clave pública en caché. & Tres réplicas y caché de JWKS de 10 min. \\
+Incidencias & No se crean ni se consultan tickets. & Documentos, inventario, notificaciones ya encoladas y analítica. & Réplicas, corte de circuito en el gateway y 503 con \texttt{Retry-After}; el móvil guarda el borrador en su cola local. \\
+Campo & El técnico no sincroniza visitas. & Todo lo demás; la app sigue trabajando sin conexión (RNF-09). & Cola local con reintento exponencial al recuperar la red. \\
+Inventario & No se descuenta stock; el cierre del ticket queda pendiente. & El ticket se cierra igual. & El evento espera en Kafka y se aplica al volver; la conciliación nocturna detecta diferencias. \\
+Directorio & No se validan clientes nuevos. & Las lecturas usan la copia local; los tickets de clientes ya conocidos se crean. & Réplica de lectura y validación diferida con marca de \emph{pendiente de verificar}. \\
+Documentos & No se suben evidencias. & El resto del flujo, incluido el cierre del ticket. & Reintento desde el cliente con URL firmada y guardado temporal en el móvil. \\
+Notificaciones & No salen correos ni avisos web. & El ticket se crea y cambia de estado con normalidad. & Cola durable: al volver se entrega todo lo acumulado, sin pérdida. \\
+Analítica & No hay reportes ni mapas. & Todo el núcleo transaccional. & Kafka retiene siete días; la proyección se reconstruye y se pone al día. \\
+Auditoría & No se consulta la auditoría. & Todo lo demás. & Los eventos se acumulan en Kafka dentro de la retención; alerta si el retraso supera 10 min. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Por qué estos dos servicios no son uno solo}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Fronteras discutidas en la revisión y el motivo para mantenerlas}
+\label{tab:am-fronteras}
+\begin{tabularx}{\textwidth}{@{}p{3.5cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{Frontera} & \textbf{Por qué se separan} \\
+\midrule
+Identidad / directorio & Una guarda credenciales y sesiones; el otro, datos maestros de negocio. Tienen distinta sensibilidad, distinto ciclo de vida y distinta norma: un compromiso de la tabla de clientes no debe entregar la tabla de credenciales. \\
+Incidencias / campo & Los actores son distintos (mesa de ayuda y técnico en campo), el ritmo de cambio también, y solo campo necesita funcionar sin conexión (RNF-09). Si estuvieran juntos, cada ajuste a la app móvil obligaría a desplegar el núcleo. \\
+Campo / inventario & El stock es un recurso compartido por muchos tickets y por varias visitas; su consistencia y su rastro de movimientos son propios. Además, el consumo llega por evento, no por consulta. \\
+Incidencias / notificaciones & Un proveedor de correo lento no puede arrastrar el alta de un ticket: es exactamente el fallo que motiva el RNF-02. \\
+Documentos / resto & Los bytes van a un almacén de objetos y los metadatos a la base; el perfil de escalado es de ancho de banda, no de transacciones. \\
+Analítica / resto & Son lecturas pesadas y reconstruibles. Hoy compiten con el alta de tickets por las mismas conexiones; separarlas es lo que protege el RNF-01. \\
+Auditoría / resto & Es append-only, con retención legal de dos años y sin actualizaciones. Un almacén con esa forma no debe compartir base con datos que se editan. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Decisiones de arquitectura registradas}
+
+\begin{table}[H]
+\centering
+\small
+\caption{ADR producidos por este taller}
+\label{tab:am-adr}
+\begin{tabularx}{\textwidth}{@{}p{1.5cm}>{\raggedright\arraybackslash}p{6.2cm}>{\raggedright\arraybackslash}X@{}}
+\toprule
+\textbf{ADR} & \textbf{Decisión} & \textbf{Consecuencia principal} \\
+\midrule
+ADR-001 & Una base de datos por servicio; se abandona el esquema único \sgdb{soporte}. & Se pierden las claves foráneas entre dominios y se gana despliegue y escalado independientes. \\
+ADR-002 & gRPC para las llamadas internas síncronas; REST/JSON en el borde. & Hay que mantener archivos \texttt{.proto} y regenerar clientes en cada cambio de contrato. \\
+ADR-003 & Kafka para eventos de dominio y RabbitMQ para comandos. & Dos intermediarios que operar, a cambio de relectura y de reintentos con cola de muertos. \\
+ADR-004 & El respaldo deja de ser un microservicio y pasa a ser capacidad de plataforma. & Se retira \sgep{/api/admin/backup} de la aplicación y lo asume el respaldo del gestor de base de datos. \\
+ADR-005 & Saga con \emph{outbox} transaccional para el consumo de inventario. & El stock puede quedar unos segundos desactualizado; se compensa al reabrir el ticket. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cada ADR está en \sgep{docs/adr/} con su contexto, las alternativas que se
+descartaron y las consecuencias aceptadas.
+
+\subsection{Tabla de retroalimentación}
+
+Las observaciones siguientes se registraron en la revisión interna del equipo,
+previa a la revisión con el docente. La tabla se completa con las observaciones
+de esa revisión en la misma sesión, en las filas que siguen.
+
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{5.0cm}>{\raggedright\arraybackslash}p{5.5cm}>{\raggedright\arraybackslash}p{5.6cm}@{}}
+\caption{Retroalimentación de la revisión de diseño y su efecto en el diagrama}
+\label{tab:am-feedback}\\
+\toprule
+\textbf{Observación} & \textbf{Cambio realizado en el diagrama} & \textbf{Razón si no se aplicó} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Observación} & \textbf{Cambio en el diagrama} & \textbf{Razón si no se aplicó} \\
+\midrule
+\endhead
+«El diagrama no muestra qué pasa con el respaldo: hay un controlador de respaldo en la API.» & Se retiró el respaldo del diseño como servicio y se documentó como capacidad de plataforma (ADR-004). & No aplica: se aplicó. \\
+\addlinespace
+«La notificación y el correo están dentro del ticket; separen esa responsabilidad.» & Se creó \sgdb{svc-notificaciones} con cola propia y el canal C7 pasó a RabbitMQ. & No aplica: se aplicó. \\
+\addlinespace
+«Con dos intermediarios, ¿no es más complejo de operar?» & Se mantuvieron Kafka y RabbitMQ, y se añadió al pie de cada servicio el canal exacto que usa. & Se evaluó un solo intermediario; con Kafka se perdía la cola de muertos y con RabbitMQ no se podía releer para reconstruir la analítica. \\
+\addlinespace
+«El reporte de SLA lee las mismas tablas que el ticket; eso no está separado.» & Se añadió \sgdb{svc-analitica} como proyección de lectura alimentada por C9, sin acceso a la base de incidencias. & No aplica: se aplicó. \\
+\addlinespace
+«Falta decir quién consume el stock cuando se cierra la visita.» & Se añadió el canal C11 (campo \sgra{} inventario) y la saga de consumo en la tabla \ref{tab:am-sagas}. & No aplica: se aplicó. \\
+\addlinespace
+«Los canales asíncronos no se ven en el dibujo.» & Se dibujaron C6, C10 y C11 con línea discontinua y se añadió la franja de puertos en cada servicio para C7, C8 y C9. & Los canales de difusión (C7 a C9) tienen nueve emisores; dibujarlos uno por uno tapaba el diagrama. Se declaran en la franja y en la capa de mensajería. \\
+\bottomrule
+\end{longtable}
+
+\subsection{Conclusiones y trabajo pendiente}
+
+El diseño cumple lo que el taller pide comprobar: nueve servicios con una
+responsabilidad declarada, una base por servicio sin tablas compartidas, un
+gateway con enrutamiento, autenticación y cuota, y catorce canales marcados como
+síncronos o asíncronos con su tecnología y el requisito no funcional que los
+sostiene. Los 18 requisitos funcionales quedan cubiertos y ningún servicio queda
+sin requisito.
+
+Queda pendiente, para la PE-U2, llevar el diseño a contenedores: un
+\sgep{docker-compose.yml} con los nueve servicios, PostgreSQL por servicio, Kafka,
+RabbitMQ y Redis, y las pruebas de humo de los canales C1 a C5. Para la entrega 2
+del PFC queda el contrato de cada servicio en OpenAPI y en Protobuf, y la carga
+inicial del directorio desde el esquema actual.
+
+\subsection*{Declaración de uso de inteligencia artificial}
+
+\textbf{Herramienta.} Asistente de programación DeepSeek Harness, modelo DeepSeek
+Flash, en sesión sobre el equipo local.
+
+\textbf{Para qué.} Ordenar el repositorio, revisar la sintaxis del archivo
+\texttt{.drawio} y del documento LaTeX, y proponer la estructura de las tablas.
+
+\textbf{Cómo se verificó.} Los servicios, los \emph{endpoints} y las tablas citadas
+salen del código de SGIRI y del esquema \sgdb{soporte}; no se tomaron de texto
+generado. Las cifras de la tabla \ref{tab:am-peu1} son las de la campaña de la PE-U1
+y están en los archivos de resultados de esa práctica. El diagrama se generó con
+un \emph{script} propio que comprueba solapamientos y desbordes antes de escribir
+los archivos. La selección de los cortes de dominio y la redacción son del
+estudiante.
